@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIC16F887 - Lịch sử & Kĩ thuật Thực tế</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+        }
+
+        /* Sidebar Dọc */
+        aside {
+            width: 280px;
+            background-color: #0f172a;
+            border-right: 1px solid #1e293b;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: #64748b;
+        }
+
+        .nav-btn.active {
+            background-color: #0ea5e9;
+            color: white;
+            box-shadow: 0 10px 20px -5px rgba(14, 165, 233, 0.4);
+        }
+
+        .nav-btn:not(.active):hover {
+            background-color: #1e293b;
+            color: #f1f5f9;
+        }
+
+        /* Main Content Area */
+        main {
+            flex: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            perspective: 1200px;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        /* Layout cho các trang tài liệu */
+        .doc-section {
+            padding: 3rem;
+            max-width: 900px;
+            margin: 0 auto;
+            display: none;
+        }
+
+        .doc-section.active {
+            display: block;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        /* Layout cho IC Dashboard */
+        .ic-dashboard {
+            display: none;
+            flex: 1;
+            position: relative;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ic-dashboard.active {
+            display: flex;
+        }
+
+        /* Khu vực con Chip */
+        .ic-wrapper {
+            position: absolute;
+            transition: all 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: center center;
+            z-index: 20;
+        }
+
+        .active-mode .ic-wrapper {
+            transform: scale(0.55) translate(-45%, -25%);
+        }
+
+        .ic-body {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 20px;
+            width: 700px;
+            padding: 60px 25px;
+            box-shadow: 0 40px 80px rgba(0,0,0,0.8);
+            position: relative;
+        }
+
+        .pin-row {
+            display: flex;
+            align-items: center;
+            height: 32px;
+            margin: 4px 0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .pin-metal {
+            width: 24px;
+            height: 8px;
+            background: linear-gradient(to right, #475569, #94a3b8);
+            border-radius: 2px;
+        }
+
+        .pin-row:hover .pin-metal, .pin-row.active .pin-metal {
+            background: #38bdf8;
+            box-shadow: 0 0 25px #38bdf8;
+            width: 40px;
+        }
+
+        .pin-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: #475569;
+            white-space: nowrap;
+            transition: all 0.3s;
+        }
+
+        .notch {
+            width: 60px;
+            height: 30px;
+            background: #020617;
+            border: 2px solid #334155;
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            position: absolute;
+            top: -2px; left: 50%; transform: translateX(-50%);
+        }
+
+        /* Detail Panel */
+        .detail-panel {
+            position: absolute;
+            right: 4%; width: 42%;
+            opacity: 0; transform: translateX(40px);
+            transition: all 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+            pointer-events: none; z-index: 10;
+        }
+
+        .active-mode .detail-panel {
+            opacity: 1; transform: translateX(0);
+            pointer-events: auto;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 32px; padding: 2rem;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+        }
+
+        .prac-item {
+            background: rgba(30, 41, 59, 0.5);
+            padding: 1rem; border-radius: 16px; border: 1px solid #334155; margin-bottom: 0.75rem;
+        }
+
+        .answer-text {
+            font-size: 0.75rem; color: #10b981; margin-top: 0.5rem; font-weight: 600; display: none;
+            padding: 0.5rem; background: rgba(16, 185, 129, 0.05); border-radius: 6px;
+        }
+
+        .revealed .answer-text { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+
+        .svg-img {
+            background: #0f172a;
+            border-radius: 16px;
+            border: 1px solid #1e293b;
+            width: 100%;
+            height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <aside>
+        <div class="mb-10">
+            <div class="bg-sky-500 w-12 h-12 rounded-2xl flex items-center justify-center mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v2"/><path d="M11 3v2"/><path d="M15 3v2"/><path d="M19 3v2"/></svg>
+            </div>
+            <h1 class="text-xl font-black text-white leading-tight uppercase tracking-tighter">PIC16F887<br><span class="text-sky-500 text-xs font-bold tracking-widest uppercase">Expert System</span></h1>
+        </div>
+
+        <nav class="flex-1 space-y-1">
+            <p class="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3 ml-2">Tổng quan</p>
+            <button id="btn-history" onclick="switchMainView('history')" class="nav-btn active">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                Lịch sử bán dẫn
+            </button>
+            <button id="btn-apps" onclick="switchMainView('apps')" class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.77 3.77z"/></svg>
+                Ứng dụng thực tế
+            </button>
+            
+            <p class="text-[10px] font-bold text-slate-600 uppercase tracking-widest mt-6 mb-3 ml-2">Kỹ thuật</p>
+            <button id="btn-learn" onclick="switchMainView('learn')" class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                Học tập chân IC
+            </button>
+            <button id="btn-practice" onclick="switchMainView('practice')" class="nav-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Ghi nhớ chức năng
+            </button>
+        </nav>
+    </aside>
+
+    <main id="main-content">
+        <!-- 1. Lịch sử bán dẫn -->
+        <section id="view-history" class="doc-section active custom-scroll">
+            <h2 class="text-4xl font-black mb-8 text-sky-400 uppercase tracking-tighter">Hành trình Silicon Thực tế</h2>
+            
+            <div class="space-y-16">
+                <!-- Point Contact Transistor SVG -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+                    <div>
+                        <span class="text-sky-500 font-bold text-sm uppercase tracking-widest">Năm 1947</span>
+                        <h3 class="text-2xl font-black text-white mt-2 mb-4">Bóng bán dẫn đầu tiên</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed">
+                            Mô phỏng nguyên mẫu tại Bell Labs. Sử dụng một miếng Germanium và hai tiếp điểm vàng hình tam giác. Đây là khởi đầu của mọi linh kiện điện tử hiện đại.
+                        </p>
+                    </div>
+                    <div class="svg-img">
+                        <!-- SVG Illustration of Point Contact Transistor -->
+                        <svg viewBox="0 0 200 150" width="100%" height="100%">
+                            <rect x="70" y="80" width="60" height="10" fill="#475569" /> <!-- Germanium base -->
+                            <path d="M90 80 L100 40 L110 80" fill="#fbbf24" stroke="#d97706" stroke-width="1" /> <!-- Gold contact 1 -->
+                            <path d="M85 30 L100 40 L115 30" fill="none" stroke="#64748b" stroke-width="2" /> <!-- Support wire -->
+                            <circle cx="100" cy="90" r="20" fill="#1e293b" opacity="0.5" />
+                            <text x="100" y="115" text-anchor="middle" fill="#94a3b8" font-size="10">Point-Contact Schematic</text>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Intel 4004 SVG -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+                    <div class="svg-img order-2 md:order-1">
+                        <!-- SVG Illustration of Intel 4004 -->
+                        <svg viewBox="0 0 200 150" width="100%" height="100%">
+                            <rect x="40" y="50" width="120" height="50" fill="#f8fafc" rx="2" /> <!-- White ceramic body -->
+                            <rect x="60" y="60" width="80" height="30" fill="#fbbf24" opacity="0.3" rx="1" /> <!-- Gold traces -->
+                            <text x="100" y="78" text-anchor="middle" fill="#d97706" font-size="12" font-weight="bold">intel 4004</text>
+                            <!-- Pins -->
+                            <rect x="45" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="60" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="75" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="90" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="105" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="120" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="135" y="100" width="5" height="15" fill="#fbbf24" />
+                            <rect x="150" y="100" width="5" height="15" fill="#fbbf24" />
+                        </svg>
+                    </div>
+                    <div class="order-1 md:order-2">
+                        <span class="text-sky-500 font-bold text-sm uppercase tracking-widest">Năm 1971</span>
+                        <h3 class="text-2xl font-black text-white mt-2 mb-4">Intel 4004: Vi xử lý đầu tiên</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed">
+                            Mô phỏng chip Intel 4004 với vỏ gốm trắng (Ceramic) và các đường dẫn mạ vàng đặc trưng. Đây là bộ vi xử lý 4-bit tích hợp toàn bộ chức năng tính toán lên một miếng silicon duy nhất.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- PIC16F887 Real SVG -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+                    <div>
+                        <span class="text-sky-500 font-bold text-sm uppercase tracking-widest">Hiện đại</span>
+                        <h3 class="text-2xl font-black text-white mt-2 mb-4">PIC16F887: Vỏ DIP-40</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed">
+                            Mô phỏng thực tế gói PDIP 40 chân. Thân nhựa đen chịu nhiệt, có rãnh định vị (notch) ở đầu. Đây là linh kiện mà bạn đang nghiên cứu chi tiết chức năng chân.
+                        </p>
+                    </div>
+                    <div class="svg-img">
+                        <svg viewBox="0 0 200 150" width="100%" height="100%">
+                            <rect x="50" y="30" width="100" height="90" fill="#1e293b" stroke="#334155" stroke-width="2" rx="4" /> <!-- Plastic body -->
+                            <circle cx="100" cy="30" r="10" fill="#020617" /> <!-- Notch -->
+                            <text x="100" y="75" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="bold">PIC16F887</text>
+                            <text x="100" y="90" text-anchor="middle" fill="#475569" font-size="8">MICROCHIP</text>
+                            <!-- Pins left -->
+                            <line x1="40" y1="40" x2="50" y2="40" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="40" y1="55" x2="50" y2="55" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="40" y1="70" x2="50" y2="70" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="40" y1="85" x2="50" y2="85" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="40" y1="100" x2="50" y2="100" stroke="#94a3b8" stroke-width="3" />
+                            <!-- Pins right -->
+                            <line x1="150" y1="40" x2="160" y2="40" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="150" y1="55" x2="160" y2="55" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="150" y1="70" x2="160" y2="70" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="150" y1="85" x2="160" y2="85" stroke="#94a3b8" stroke-width="3" />
+                            <line x1="150" y1="100" x2="160" y2="100" stroke="#94a3b8" stroke-width="3" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Ứng dụng -->
+        <section id="view-apps" class="doc-section custom-scroll">
+            <h2 class="text-4xl font-black mb-10 text-sky-400 uppercase tracking-tighter">Lĩnh vực ứng dụng thực tế</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-slate-900/50 p-8 rounded-3xl border border-slate-800 transition-all hover:border-sky-500/30">
+                    <h4 class="text-sky-300 font-bold mb-4 flex items-center gap-3 text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                        Điện tử Y sinh (BME)
+                    </h4>
+                    <p class="text-slate-400 leading-relaxed">Xử lý tín hiệu nhịp tim, đo nồng độ oxy (SpO2) và các thiết bị hỗ trợ phục hồi chức năng.</p>
+                </div>
+                <div class="bg-slate-900/50 p-8 rounded-3xl border border-slate-800 transition-all hover:border-indigo-500/30">
+                    <h4 class="text-indigo-300 font-bold mb-4 flex items-center gap-3 text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+                        Điều khiển Công nghiệp
+                    </h4>
+                    <p class="text-slate-400 leading-relaxed">Giám sát dây chuyền tự động, điều khiển động cơ và các cánh tay robot công nghiệp nhẹ.</p>
+                </div>
+                <div class="bg-slate-900/50 p-8 rounded-3xl border border-slate-800 transition-all hover:border-emerald-500/30">
+                    <h4 class="text-emerald-300 font-bold mb-4 flex items-center gap-3 text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                        Nhà thông minh (Smarthome)
+                    </h4>
+                    <p class="text-slate-400 leading-relaxed">Điều khiển ánh sáng tự động, hệ thống an ninh và khóa cửa vân tay thông minh.</p>
+                </div>
+                <div class="bg-slate-900/50 p-8 rounded-3xl border border-slate-800 transition-all hover:border-orange-500/30">
+                    <h4 class="text-orange-300 font-bold mb-4 flex items-center gap-3 text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a7 7 0 1 0 10 10"/><path d="M12 22a7 7 0 1 0-10-10"/></svg>
+                        Giáo dục & Robot cá nhân
+                    </h4>
+                    <p class="text-slate-400 leading-relaxed">Dùng làm bo mạch chủ cho các robot thi đấu, robot dò đường và các dự án sinh viên.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Dashboard IC -->
+        <section id="view-dashboard" class="ic-dashboard">
+            <div class="ic-wrapper" id="ic-container">
+                <div class="ic-body flex justify-between relative">
+                    <div class="notch"></div>
+                    <div id="pins-left" class="flex flex-col flex-1"></div>
+                    <div class="flex flex-col items-center justify-center px-10 select-none opacity-20">
+                        <div class="text-slate-600 font-bold text-xs tracking-[0.6em] mb-2 uppercase text-center">Microchip<br>Technology</div>
+                        <div class="text-slate-400 font-black text-4xl tracking-widest uppercase">PIC16F887</div>
+                    </div>
+                    <div id="pins-right" class="flex flex-col flex-1 items-end"></div>
+                </div>
+            </div>
+
+            <div class="detail-panel">
+                <div class="glass-card h-[720px] flex flex-col">
+                    <div id="ui-learn" class="flex flex-col h-full">
+                        <div class="flex items-center gap-6 mb-8">
+                            <div id="big-num" class="text-5xl font-black bg-gradient-to-br from-sky-400 to-indigo-600 text-white w-24 h-24 flex items-center justify-center rounded-3xl shadow-2xl">1</div>
+                            <div>
+                                <h2 id="big-label" class="text-2xl font-extrabold text-white leading-tight">--</h2>
+                                <p class="text-sky-400 text-[10px] font-bold uppercase tracking-[0.2em] mt-1">Hồ sơ chân kĩ thuật</p>
+                            </div>
+                        </div>
+                        <div id="funcs-list" class="space-y-4 overflow-y-auto pr-4 flex-1 custom-scroll"></div>
+                    </div>
+
+                    <div id="ui-practice" class="hidden flex flex-col h-full">
+                        <div class="mb-6">
+                            <h3 id="prac-title" class="text-3xl font-black text-white leading-tight">Chân số --</h3>
+                            <p class="text-sky-400 text-xs font-bold uppercase tracking-widest mt-1">Ghi nhớ chức năng chân</p>
+                        </div>
+                        <div id="prac-inputs-list" class="space-y-2 overflow-y-auto pr-2 flex-1 custom-scroll"></div>
+                        <div class="mt-6 pt-4 border-t border-slate-800 flex gap-3">
+                            <button onclick="checkPractice()" class="flex-1 py-4 bg-sky-600 hover:bg-sky-500 rounded-xl font-bold text-sm transition-all shadow-lg shadow-sky-500/20 uppercase">Kiểm tra</button>
+                            <button onclick="nextPractice()" class="px-6 py-4 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-sm transition-all uppercase">Tiếp</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const pinData = {
+            1: { label: "RE3/MCLR/VPP", funcs: [{ s: "RE3", d: "Ngõ vào KTS (Input Only)" }, { s: "MCLR", d: "Chân Reset ngoài (Kích hoạt khi nối xuống 0V)" }, { s: "VPP", d: "Ngõ nhận điện áp cao khi nạp chương trình" }]},
+            2: { label: "RA0/AN0/ULPWU/C12IN0-", funcs: [{ s: "RA0", d: "Digital I/O Port A bit 0" }, { s: "AN0", d: "Ngõ vào tương tự kênh 0 (ADC)" }, { s: "ULPWU", d: "Thức dậy khi dùng điện áp cực thấp" }, { s: "C12IN0-", d: "Ngõ vào âm (-) bộ so sánh C1/C2" }]},
+            3: { label: "RA1/AN1/C12IN1-", funcs: [{ s: "RA1", d: "Digital I/O Port A bit 1" }, { s: "AN1", d: "Ngõ vào tương tự kênh 1 (ADC)" }, { s: "C12IN1-", d: "Ngõ vào âm (-) số 1 của bộ so sánh" }]},
+            4: { label: "RA2/AN2/VREF-/CVREF/C2IN+", funcs: [{ s: "RA2", d: "Digital I/O Port A bit 2" }, { s: "AN2", d: "Analog Input kênh 2" }, { s: "VREF-", d: "Điện áp tham chiếu thấp cho ADC" }, { s: "CVREF", d: "Điện áp tham chiếu cho bộ so sánh" }, { s: "C2IN+", d: "Ngõ vào dương (+) của bộ so sánh C2" }]},
+            5: { label: "RA3/AN3/VREF+/C1IN+", funcs: [{ s: "RA3", d: "Digital I/O Port A bit 3" }, { s: "AN3", d: "Analog Input kênh 3" }, { s: "VREF+", d: "Điện áp tham chiếu cao cho ADC" }, { s: "C1IN+", d: "Ngõ vào dương (+) của bộ so sánh C1" }]},
+            6: { label: "RA4/T0CKI/C1OUT", funcs: [{ s: "RA4", d: "Digital I/O bit 4" }, { s: "T0CKI", d: "Ngõ vào xung nhịp cho Timer0" }, { s: "C1OUT", d: "Ngõ ra của bộ so sánh C1" }]},
+            7: { label: "RA5/AN4/SS/C2OUT", funcs: [{ s: "RA5", d: "Digital I/O bit 5" }, { s: "AN4", d: "Analog Input kênh 4" }, { s: "SS", d: "Chọn chip tớ cho giao tiếp SPI" }, { s: "C2OUT", d: "Ngõ ra của bộ so sánh C2" }]},
+            8: { label: "RE0/AN5", funcs: [{ s: "RE0", d: "Digital I/O bit 0 Port E" }, { s: "AN5", d: "Analog Input kênh 5" }]},
+            9: { label: "RE1/AN6", funcs: [{ s: "RE1", d: "Digital I/O bit 1 Port E" }, { s: "AN6", d: "Analog Input kênh 6" }]},
+            10: { label: "RE2/AN7", funcs: [{ s: "RE2", d: "Digital I/O bit 2 Port E" }, { s: "AN7", d: "Analog Input kênh 7" }]},
+            11: { label: "VDD", funcs: [{ s: "VDD", d: "Nguồn dương (+5V)" }]},
+            12: { label: "VSS", funcs: [{ s: "VSS", d: "Nối đất (GND)" }]},
+            13: { label: "RA7/OSC1/CLKIN", funcs: [{ s: "RA7", d: "I/O bit 7" }, { s: "OSC1", d: "Vào thạch anh ngoại" }, { s: "CLKIN", d: "Vào xung clock ngoại" }]},
+            14: { label: "RA6/OSC2/CLKOUT", funcs: [{ s: "RA6", d: "I/O bit 6" }, { s: "OSC2", d: "Ra thạch anh ngoại" }, { s: "CLKOUT", d: "Ra xung clock f/4" }]},
+            15: { label: "RC0/T1OSO/T1CKI", funcs: [{ s: "RC0", d: "Port C bit 0" }, { s: "T1OSO", d: "Ra dao động Timer1" }, { s: "T1CKI", d: "Vào xung clock Timer1" }]},
+            16: { label: "RC1/T1OSI/CCP2", funcs: [{ s: "RC1", d: "Port C bit 1" }, { s: "T1OSI", d: "Vào dao động Timer1" }, { s: "CCP2", d: "Capture/Compare/PWM 2" }]},
+            17: { label: "RC2/P1A/CCP1", funcs: [{ s: "RC2", d: "Port C bit 2" }, { s: "P1A", d: "PWM nâng cao A" }, { s: "CCP1", d: "Capture/Compare/PWM 1" }]},
+            18: { label: "RC3/SCK/SCL", funcs: [{ s: "RC3", d: "Port C bit 3" }, { s: "SCK", d: "Clock SPI" }, { s: "SCL", d: "Clock I2C" }]},
+            19: { label: "RD0", funcs: [{ s: "RD0", d: "Digital I/O bit 0 Port D" }]},
+            20: { label: "RD1", funcs: [{ s: "RD1", d: "Digital I/O bit 1 Port D" }]},
+            21: { label: "RD2", funcs: [{ s: "RD2", d: "Digital I/O bit 2 Port D" }]},
+            22: { label: "RD3", funcs: [{ s: "RD3", d: "Digital I/O bit 3 Port D" }]},
+            23: { label: "RC4/SDI/SDA", funcs: [{ s: "RC4", d: "Port C bit 4" }, { s: "SDI", d: "Vào dữ liệu SPI" }, { s: "SDA", d: "Dữ liệu I2C" }]},
+            24: { label: "RC5/SDO", funcs: [{ s: "RC5", d: "Port C bit 5" }, { s: "SDO", d: "Ra dữ liệu SPI" }]},
+            25: { label: "RC6/TX/CK", funcs: [{ s: "RC6", d: "Digital I/O bit 6" }, { s: "TX", d: "Truyền UART" }, { s: "CK", d: "Clock đồng bộ UART" }]},
+            26: { label: "RC7/RX/DT", funcs: [{ s: "RC7", d: "Digital I/O bit 7" }, { s: "RX", d: "Nhận UART" }, { s: "DT", d: "Dữ liệu đồng bộ UART" }]},
+            27: { label: "RD4", funcs: [{ s: "RD4", d: "Digital I/O bit 4 Port D" }]},
+            28: { label: "RD5/P1B", funcs: [{ s: "RD5", d: "Digital I/O bit 5" }, { s: "P1B", d: "PWM nâng cao B" }]},
+            29: { label: "RD6/P1C", funcs: [{ s: "RD6", d: "Digital I/O bit 6" }, { s: "P1C", d: "PWM nâng cao C" }]},
+            30: { label: "RD7/P1D", funcs: [{ s: "RD7", d: "Digital I/O bit 7" }, { s: "P1D", d: "PWM nâng cao D" }]},
+            31: { label: "VSS", funcs: [{ s: "VSS", d: "Nối đất (GND)" }]},
+            32: { label: "VDD", funcs: [{ s: "VDD", d: "Nguồn dương (+5V)" }]},
+            33: { label: "RB0/AN12/INT", funcs: [{ s: "RB0", d: "Port B bit 0" }, { s: "AN12", d: "Analog 12" }, { s: "INT", d: "Ngắt ngoài" }]},
+            34: { label: "RB1/AN10/C12IN3-", funcs: [{ s: "RB1", d: "Port B bit 1" }, { s: "AN10", d: "Analog 10" }, { s: "C12IN3-", d: "Vào âm so sánh 3" }]},
+            35: { label: "RB2/AN8", funcs: [{ s: "RB2", d: "Port B bit 2" }, { s: "AN8", d: "Analog 8" }]},
+            36: { label: "RB3/AN9/PGM/C12IN2-", funcs: [{ s: "RB3", d: "Port B bit 3" }, { s: "AN9", d: "Analog 9" }, { s: "PGM", d: "Nạp áp thấp" }, { s: "C12IN2-", d: "Vào âm so sánh 2" }]},
+            37: { label: "RB4/AN11", funcs: [{ s: "RB4", d: "Port B bit 4" }, { s: "AN11", d: "Analog 11" }]},
+            38: { label: "RB5/AN13/T1G", funcs: [{ s: "RB5", d: "Port B bit 5" }, { s: "AN13", d: "Analog 13" }, { s: "T1G", d: "Cổng chặn Timer1" }]},
+            39: { label: "RB6/ICSPCLK", funcs: [{ s: "RB6", d: "Port B bit 6" }, { s: "ICSPCLK", d: "Clock nạp" }]},
+            40: { label: "RB7/ICSPDAT", funcs: [{ s: "RB7", d: "Port B bit 7" }, { s: "ICSPDAT", d: "Data nạp" }]}
+        };
+
+        let currentInternalMode = 'learn';
+
+        function init() {
+            const left = document.getElementById('pins-left');
+            const right = document.getElementById('pins-right');
+            for(let i=1; i<=20; i++) left.appendChild(createPin(i, 'left'));
+            for(let i=40; i>=21; i--) right.appendChild(createPin(i, 'right'));
+        }
+
+        function createPin(num, side) {
+            const row = document.createElement('div');
+            row.className = `pin-row group ${side === 'right' ? 'flex-row-reverse text-right' : ''}`;
+            row.dataset.pin = num;
+            row.onmouseenter = () => { if(currentInternalMode === 'learn') handleHover(num, true); };
+            row.onmouseleave = () => { if(currentInternalMode === 'learn') handleHover(num, false); };
+            row.onclick = () => { if(currentInternalMode === 'learn') showDetail(num); };
+
+            const metal = document.createElement('div');
+            metal.className = 'pin-metal shadow-inner';
+            const numSpan = document.createElement('span');
+            numSpan.className = `text-[9px] font-black text-slate-500 px-2 w-7 text-center`;
+            numSpan.innerText = num;
+            const labelText = document.createElement('span');
+            labelText.className = `pin-label flex-1 ${side === 'left' ? 'ml-3' : 'mr-3'}`;
+            labelText.innerText = pinData[num].label;
+
+            if(side === 'left') row.append(metal, numSpan, labelText);
+            else row.append(labelText, numSpan, metal);
+            return row;
+        }
+
+        function handleHover(num, isHover) {
+            const area = document.getElementById('view-dashboard');
+            if(isHover) { area.classList.add('active-mode'); showDetail(num); }
+        }
+
+        function showDetail(num) {
+            const data = pinData[num];
+            document.getElementById('big-num').innerText = num;
+            document.getElementById('big-label').innerText = data.label;
+            const list = document.getElementById('funcs-list');
+            list.innerHTML = '';
+            data.funcs.forEach(f => {
+                const item = document.createElement('div');
+                item.className = 'bg-slate-800/40 p-4 rounded-xl border border-slate-700/50 animate-pop';
+                item.innerHTML = `<span class="text-sky-300 font-black mr-2">${f.s}:</span> <span class="text-slate-300 text-sm leading-relaxed">${f.d}</span>`;
+                list.appendChild(item);
+            });
+        }
+
+        function switchMainView(view) {
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-${view}`).classList.add('active');
+            document.querySelectorAll('.doc-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('view-dashboard').classList.remove('active');
+
+            if(view === 'history' || view === 'apps') {
+                document.getElementById(`view-${view}`).classList.add('active');
+            } else {
+                document.getElementById('view-dashboard').classList.add('active');
+                currentInternalMode = view;
+                const dashboardArea = document.getElementById('view-dashboard');
+                if(view === 'learn') {
+                    dashboardArea.classList.remove('active-mode');
+                    document.getElementById('ui-learn').classList.remove('hidden');
+                    document.getElementById('ui-practice').classList.add('hidden');
+                } else {
+                    dashboardArea.classList.add('active-mode');
+                    document.getElementById('ui-learn').classList.add('hidden');
+                    document.getElementById('ui-practice').classList.remove('hidden');
+                    nextPractice();
+                }
+            }
+        }
+
+        function nextPractice() {
+            const nums = Object.keys(pinData);
+            const r = nums[Math.floor(Math.random() * nums.length)];
+            const data = pinData[r];
+            document.getElementById('prac-title').innerText = `Chân số ${r}`;
+            const list = document.getElementById('prac-inputs-list');
+            list.innerHTML = '';
+            list.classList.remove('revealed');
+            data.funcs.forEach(f => {
+                const item = document.createElement('div');
+                item.className = 'prac-item animate-pop';
+                item.innerHTML = `
+                    <div class="flex justify-between items-center text-sky-400 font-black text-lg"><span>${f.s}</span></div>
+                    <input type="text" placeholder="Ghi chức năng..." class="prac-input bg-slate-900 border border-slate-700 rounded-lg p-2 w-full mt-2 text-white outline-none focus:border-sky-500" autocomplete="off">
+                    <div class="answer-text">${f.d}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function checkPractice() {
+            document.getElementById('prac-inputs-list').classList.add('revealed');
+        }
+
+        init();
+    </script>
+</body>
+</html>
